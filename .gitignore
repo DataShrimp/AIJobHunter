@@ -1,0 +1,42 @@
+# ========================================
+# JobHunter - Git Ignore Configuration
+# ========================================
+
+# === 个人隐私数据（核心保护）===
+# 用户画像和简历包含个人敏感信息
+data/user_profile.md
+data/master_resume.md
+data/index.md
+
+# 机会记录和沟通记录
+data/opportunities/
+data/communications/
+
+# 生成的定制简历和求职信
+output/
+
+# === 开发过程文件 ===
+.agent/
+.kiro/
+.gitkeep
+.env
+demo_project/
+temp/
+
+# === 本地配置 ===
+.claude/settings.local.json
+*.backup
+
+# === 系统文件 ===
+.DS_Store
+.obsidian/
+*.swp
+*.swo
+*~
+*.pyc
+__pycache__/
+
+# === IDE ===
+.idea/
+.vscode/
+*.code-workspace

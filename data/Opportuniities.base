@@ -1,0 +1,47 @@
+properties:
+  note.company:
+    displayName: 公司
+  note.position:
+    displayName: 职位
+  note.status:
+    displayName: 状态
+  note.overall_score:
+    displayName: 综合评分
+  note.recommendation:
+    displayName: 推荐程度
+views:
+  - type: table
+    name: 机会看板
+    filters:
+      and:
+        - file.inFolder("data/opportunities")
+    order:
+      - file.name
+      - company
+      - position
+      - status
+      - overall_score
+      - recommendation
+    sort:
+      - property: overall_score
+        direction: DESC
+      - property: status
+        direction: ASC
+      - property: recommendation
+        direction: ASC
+    columnSize:
+      note.company: 128
+  - type: table
+    name: 按状态分组
+    filters:
+      and:
+        - file.folder = "data/opportunities"
+        - file.name != "TEMPLATE"
+        - file.name != "看板"
+    groupBy:
+      property: status
+      direction: ASC
+    order:
+      - company
+      - position
+      - overall_score

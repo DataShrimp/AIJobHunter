@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JobHunter Demo - 求职狩猎者 AI 助手</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+    <div class="app">
+        <!-- 头部 -->
+        <header class="header">
+            <h1>🎯 JobHunter</h1>
+            <p>求职狩猎者 AI 助手</p>
+        </header>
+
+        <!-- 标签导航（顺序：画像 → 评估 → 沟通 → 面试） -->
+        <nav class="tabs">
+            <button class="tab active" data-tab="profile">📋 画像</button>
+            <button class="tab" data-tab="evaluate">🎯 评估</button>
+            <button class="tab" data-tab="reply">💬 沟通</button>
+            <button class="tab" data-tab="interview">🎙️ 面试</button>
+        </nav>
+
+        <!-- 内容区域 -->
+        <main class="content">
+            <!-- 画像模块（新增） -->
+            <section id="profile" class="panel active">
+                <div class="panel-header">
+                    <h2>画像构建</h2>
+                    <p>AI 对话引导，构建你的职业画像和简历</p>
+                </div>
+                <div class="chat-area" id="profile-messages"></div>
+                <div class="chat-input">
+                    <input type="text" id="profile-input" placeholder="输入你的回答...">
+                    <button id="profile-btn" class="btn primary">发送</button>
+                </div>
+            </section>
+
+            <!-- 评估模块 -->
+            <section id="evaluate" class="panel">
+                <div class="panel-header">
+                    <h2>机会评估</h2>
+                    <p>粘贴 JD 或猎头消息，获取多维评估报告</p>
+                </div>
+                <div class="input-area">
+                    <textarea id="jd-input" class="large-textarea" placeholder="粘贴职位描述 (JD) 或猎头消息..."></textarea>
+                    <button id="evaluate-btn" class="btn primary">开始评估</button>
+                </div>
+                <div id="evaluate-result" class="result-area"></div>
+            </section>
+
+            <!-- 沟通模块 -->
+            <section id="reply" class="panel">
+                <div class="panel-header">
+                    <h2>沟通辅助</h2>
+                    <p>分析消息意图，生成回复策略</p>
+                </div>
+                <div class="input-area">
+                    <textarea id="reply-input" placeholder="粘贴收到的猎头/HR 消息..."></textarea>
+                    <button id="reply-btn" class="btn primary">分析并生成回复</button>
+                </div>
+                <div id="reply-result" class="result-area"></div>
+            </section>
+
+            <!-- 面试模块 -->
+            <section id="interview" class="panel">
+                <div class="panel-header">
+                    <h2>模拟面试</h2>
+                    <p>与 AI 面试官进行对话练习</p>
+                </div>
+                <!-- 模式选择 -->
+                <div class="mode-selector">
+                    <button id="text-mode-btn" class="mode-btn active">⌨️ 文字模式</button>
+                    <button id="voice-mode-btn" class="mode-btn">🎤 语音模式</button>
+                </div>
+                <div class="chat-area" id="chat-messages"></div>
+                <div class="chat-input">
+                    <input type="text" id="interview-input" placeholder="输入你的回答...">
+                    <button id="interview-btn" class="btn primary">发送</button>
+                    <button id="voice-record-btn" class="btn primary" style="display:none;">🎤 点击说话</button>
+                    <button id="voice-toggle" class="btn" title="AI 语音播放开关">🔊 AI语音</button>
+                </div>
+                <div id="voice-status" class="voice-status" style="display:none;">
+                    <span class="recording-dot"></span> 正在录音...
+                </div>
+            </section>
+        </main>
+
+        <!-- 底部 -->
+        <footer class="footer">
+            <p>JobHunter Demo • Powered by AI</p>
+        </footer>
+    </div>
+
+    <script>
+        // 状态管理
+        const state = {
+            interviewHistory: [],
+            profileHistory: [],
+            voiceEnabled: true,
+            voiceMode: false,
+            isRecording: false
+        };
+
+        // 标签切换
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+                tab.classList.add('active');
+                document.getElementById(tab.dataset.tab).classList.add('active');
+            });
+        });
+
+        // ========== 画像构建模块 ==========
+        async function sendProfile() {
+            const input = document.getElementById('profile-input');
+            const message = input.value.trim();
+            const btn = document.getElementById('profile-btn');
+
+            if (message || state.profileHistory.length === 0) {
+                if (message) {
+                    addProfileMessage('user', message);
+                    state.profileHistory.push({ role: 'user', content: message });
+                    input.value = '';
+                }
+
+                btn.disabled = true;
+                addProfileMessage('assistant', '思考中...', 'thinking');
+
+                try {
+                    const res = await fetch('/api/profile', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            message,
+                            history: state.profileHistory.slice(0, -1)
+                        })
+                    });
+                    const data = await res.json();
+
+                    document.querySelector('#profile-messages .thinking')?.remove();
+
+                    if (data.error) {
+                        addProfileMessage('assistant', `错误: ${data.error}`);
+                    } else {
+                        addProfileMessage('assistant', data.response);
+                        state.profileHistory.push({ role: 'assistant', content: data.response });
+                    }
+                } catch (e) {
+                    document.querySelector('#profile-messages .thinking')?.remove();
+                    addProfileMessage('assistant', `请求失败: ${e.message}`);
+                }
+
+                btn.disabled = false;
+            }
+        }
+
+        document.getElementById('profile-btn').addEventListener('click', sendProfile);
+        document.getElementById('profile-input').addEventListener('keypress', e => {
+            if (e.key === 'Enter') sendProfile();
+        });
+
+        function addProfileMessage(role, content, className = '') {
+            const chatArea = document.getElementById('profile-messages');
+            const div = document.createElement('div');
+            div.className = `message ${role} ${className}`;
+            div.innerHTML = role === 'assistant' ? formatMarkdown(content) : escapeHtml(content);
+            chatArea.appendChild(div);
+            chatArea.scrollTop = chatArea.scrollHeight;
+        }
+
+        // 自动开始画像构建
+        setTimeout(() => {
+            if (state.profileHistory.length === 0) {
+                sendProfile();
+            }
+        }, 500);
+
+        // ========== 机会评估模块 ==========
+        document.getElementById('evaluate-btn').addEventListener('click', async () => {
+            const jd = document.getElementById('jd-input').value;
+            const btn = document.getElementById('evaluate-btn');
+            const result = document.getElementById('evaluate-result');
+
+            btn.disabled = true;
+            btn.textContent = '评估中...';
+            result.innerHTML = '<div class="loading">正在分析...</div>';
+
+            try {
+                const res = await fetch('/api/evaluate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ jd })
+                });
+                const data = await res.json();
+                result.innerHTML = data.error
+                    ? `<div class="error">${data.error}</div>`
+                    : `<div class="markdown">${formatMarkdown(data.result)}</div>`;
+            } catch (e) {
+                result.innerHTML = `<div class="error">请求失败: ${e.message}</div>`;
+            }
+
+            btn.disabled = false;
+            btn.textContent = '开始评估';
+        });
+
+        // ========== 面试模块 ==========
+        // 语音识别初始化
+        let recognition = null;
+        if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.interimResults = true;
+            recognition.lang = 'zh-CN';
+
+            recognition.onresult = (event) => {
+                let transcript = '';
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    transcript += event.results[i][0].transcript;
+                }
+                document.getElementById('interview-input').value = transcript;
+
+                // 如果是最终结果，自动发送
+                if (event.results[event.results.length - 1].isFinal) {
+                    setTimeout(() => {
+                        if (state.voiceMode && transcript.trim()) {
+                            sendInterviewMessage(transcript.trim());
+                            document.getElementById('interview-input').value = '';
+                        }
+                    }, 500);
+                }
+            };
+
+            recognition.onend = () => {
+                state.isRecording = false;
+                document.getElementById('voice-record-btn').textContent = '🎤 点击说话';
+                document.getElementById('voice-record-btn').classList.remove('recording');
+                document.getElementById('voice-status').style.display = 'none';
+            };
+
+            recognition.onerror = (event) => {
+                console.log('语音识别错误:', event.error);
+                state.isRecording = false;
+                document.getElementById('voice-record-btn').textContent = '🎤 点击说话';
+                document.getElementById('voice-status').style.display = 'none';
+            };
+        }
+
+        // 模式切换
+        document.getElementById('text-mode-btn').addEventListener('click', () => {
+            state.voiceMode = false;
+            document.getElementById('text-mode-btn').classList.add('active');
+            document.getElementById('voice-mode-btn').classList.remove('active');
+            document.getElementById('interview-input').style.display = '';
+            document.getElementById('interview-btn').style.display = '';
+            document.getElementById('voice-record-btn').style.display = 'none';
+            document.getElementById('voice-status').style.display = 'none';
+        });
+
+        document.getElementById('voice-mode-btn').addEventListener('click', () => {
+            if (!recognition) {
+                // 浏览器不支持时显示提示
+                document.getElementById('voice-record-btn').textContent = '浏览器不支持语音';
+                document.getElementById('voice-record-btn').disabled = true;
+            }
+            state.voiceMode = true;
+            document.getElementById('voice-mode-btn').classList.add('active');
+            document.getElementById('text-mode-btn').classList.remove('active');
+            document.getElementById('interview-input').style.display = 'none';
+            document.getElementById('interview-btn').style.display = 'none';
+            document.getElementById('voice-record-btn').style.display = '';
+        });
+
+        // 语音录制按钮
+        document.getElementById('voice-record-btn').addEventListener('click', async () => {
+            console.log('录音按钮被点击');
+
+            if (!recognition) {
+                console.log('语音识别不可用');
+                return;
+            }
+
+            if (state.isRecording) {
+                console.log('停止录音');
+                recognition.stop();
+            } else {
+                try {
+                    // 先请求麦克风权限
+                    await navigator.mediaDevices.getUserMedia({ audio: true });
+                    console.log('麦克风权限获取成功');
+
+                    state.isRecording = true;
+                    document.getElementById('voice-record-btn').textContent = '⏹️ 停止录音';
+                    document.getElementById('voice-record-btn').classList.add('recording');
+                    document.getElementById('voice-status').style.display = 'flex';
+                    recognition.start();
+                    console.log('开始录音');
+                } catch (err) {
+                    console.error('麦克风权限获取失败:', err);
+                    alert('请允许麦克风权限后重试');
+                }
+            }
+        });
+
+        async function sendInterviewMessage(message) {
+            if (message || state.interviewHistory.length === 0) {
+                if (message) {
+                    addMessage('user', message);
+                    state.interviewHistory.push({ role: 'user', content: message });
+                }
+
+                addMessage('assistant', '思考中...', 'thinking');
+
+                try {
+                    const res = await fetch('/api/interview', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            message,
+                            history: message ? state.interviewHistory.slice(0, -1) : []
+                        })
+                    });
+                    const data = await res.json();
+
+                    document.querySelector('#chat-messages .thinking')?.remove();
+
+                    if (data.error) {
+                        addMessage('assistant', `错误: ${data.error}`);
+                    } else {
+                        addMessage('assistant', data.response);
+                        state.interviewHistory.push({ role: 'assistant', content: data.response });
+
+                        if (state.voiceEnabled) {
+                            playVoice(data.response);
+                        }
+                    }
+                } catch (e) {
+                    document.querySelector('#chat-messages .thinking')?.remove();
+                    addMessage('assistant', `请求失败: ${e.message}`);
+                }
+            }
+        }
+
+        async function sendInterview() {
+            const input = document.getElementById('interview-input');
+            const message = input.value.trim();
+            input.value = '';
+            await sendInterviewMessage(message);
+        }
+
+        document.getElementById('interview-btn').addEventListener('click', sendInterview);
+        document.getElementById('interview-input').addEventListener('keypress', e => {
+            if (e.key === 'Enter') sendInterview();
+        });
+
+        document.getElementById('voice-toggle').addEventListener('click', () => {
+            state.voiceEnabled = !state.voiceEnabled;
+            document.getElementById('voice-toggle').textContent = state.voiceEnabled ? '🔊 AI语音' : '🔇 AI语音';
+        });
+
+        // ========== 沟通分析模块 ==========
+        document.getElementById('reply-btn').addEventListener('click', async () => {
+            const message = document.getElementById('reply-input').value;
+            const btn = document.getElementById('reply-btn');
+            const result = document.getElementById('reply-result');
+
+            btn.disabled = true;
+            btn.textContent = '分析中...';
+            result.innerHTML = '<div class="loading">正在分析...</div>';
+
+            try {
+                const res = await fetch('/api/reply', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message })
+                });
+                const data = await res.json();
+                result.innerHTML = data.error
+                    ? `<div class="error">${data.error}</div>`
+                    : `<div class="markdown">${formatMarkdown(data.result)}</div>`;
+            } catch (e) {
+                result.innerHTML = `<div class="error">请求失败: ${e.message}</div>`;
+            }
+
+            btn.disabled = false;
+            btn.textContent = '分析并生成回复';
+        });
+
+        // ========== 辅助函数 ==========
+        function addMessage(role, content, className = '') {
+            const chatArea = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            div.className = `message ${role} ${className}`;
+            div.innerHTML = role === 'assistant' ? formatMarkdown(content) : escapeHtml(content);
+            chatArea.appendChild(div);
+            chatArea.scrollTop = chatArea.scrollHeight;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function formatMarkdown(text) {
+            return text
+                .replace(/^## (.+)$/gm, '<h3>$1</h3>')
+                .replace(/^### (.+)$/gm, '<h4>$1</h4>')
+                .replace(/^- (.+)$/gm, '<li>$1</li>')
+                .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\n/g, '<br>');
+        }
+
+        async function playVoice(text) {
+            try {
+                const res = await fetch('/api/speech', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text })
+                });
+                if (res.ok) {
+                    const blob = await res.blob();
+                    const audio = new Audio(URL.createObjectURL(blob));
+                    audio.play();
+                }
+            } catch (e) {
+                console.log('语音播放失败:', e);
+            }
+        }
+
+        // 自动开始面试（切换到面试标签时）
+        document.querySelector('[data-tab="interview"]').addEventListener('click', () => {
+            if (state.interviewHistory.length === 0) {
+                setTimeout(sendInterview, 500);
+            }
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,35 @@
+properties:
+  note.opportunity_id:
+    displayName: 机会ID
+  note.sender_type:
+    displayName: 发送者类型
+  note.date:
+    displayName: 日期
+views:
+  - type: table
+    name: 沟通记录
+    filters:
+      and:
+        - file.inFolder("data/communications")
+    order:
+      - file.name
+      - opportunity_id
+      - sender_type
+      - date
+      - opportunity_file
+    columnSize:
+      note.opportunity_id: 162
+      note.date: 84
+  - type: table
+    name: 按机会分组
+    filters:
+      and:
+        - file.folder = "data/communications"
+        - file.name != "TEMPLATE"
+    groupBy:
+      property: opportunity_id
+      direction: ASC
+    order:
+      - file.name
+      - sender_type
+      - date
